@@ -45,7 +45,10 @@
 #define INVERT_DIRECTION_RY     true
 
 // Analog Stick Deadzone percentage (0..100)
-#define DEADZONE_PERCENT 2.5f
+#define DEADZONE_PERCENT 1.5f
+
+// Нелинейность отклика стиков (0.0f = линейный, 0.5f..0.8f = мягкий старт, 1.0f = кубический)
+#define STICK_CURVE_FACTOR  0.45f
 
 // ADC Resolution (RP2040 uses 12-bit ADC: 0..4095)
 #define ADC_MIN_VALUE       18
@@ -67,7 +70,7 @@
 // 🔥 НАЛАШТУВАННЯ ШВИДКОСТІ НАТИСКАННЯ:
 // Чим більша швидкість, тим швидше курок дотискується до максимуму.
 // Значення 15.0f означає, що від 0 до 255 курок пройде приблизно за 70-80 мс. (255/15*4ms=68ms)
-#define TRIGGER_SPEED_PRESS   3.0f
+#define TRIGGER_SPEED_PRESS   2.5f
 #define TRIGGER_SPEED_RELEASE 5.0f // Назад курок зазвичай повертається швидше (пружина)
 
 #endif // CONFIG_H

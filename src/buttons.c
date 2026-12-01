@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include "config.h"
 #include "buttons.h"
+#include "turbo_mode.h"
 
 // Статичні змінні для збереження поточного плавного значення курків (0.0 ... 255.0)
 static float current_lt = 0.0f;
@@ -80,7 +81,9 @@ void gamepad_buttons_read(XInputReport* report) {
     // 🔥 АЛГОРИТМ ПЛАВНОГО ДОТИСКАННЯ КУРКІВ:
     
     // 1. Обробка Лівого Курка (LT)
-    if (debounced_state[PIN_BTN_LT]) { // Кнопка натиснута
+    if (turbo_is_trigger_left_instant()) {
+        current_lt = debounced_state[PIN_BTN_LT] ? 255.0f : 0.0f;
+    } else if (debounced_state[PIN_BTN_LT]) { // Кнопка натиснута
         current_lt += TRIGGER_SPEED_PRESS;
         if (current_lt > 255.0f) current_lt = 255.0f;
     } else { // Кнопка відпущена
@@ -90,7 +93,9 @@ void gamepad_buttons_read(XInputReport* report) {
     report->left_trigger = (uint8_t)current_lt;
 
     // 2. Обробка Правого Курка (RT)
-    if (debounced_state[PIN_BTN_RT]) { // Кнопка натиснута
+    if (turbo_is_trigger_right_instant()) {
+        current_rt = debounced_state[PIN_BTN_RT] ? 255.0f : 0.0f;
+    } else if (debounced_state[PIN_BTN_RT]) { // Кнопка натиснута
         current_rt += TRIGGER_SPEED_PRESS;
         if (current_rt > 255.0f) current_rt = 255.0f;
     } else { // Кнопка відпущена

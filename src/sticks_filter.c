@@ -34,7 +34,7 @@ static float normalize_axis_raw(int16_t raw_adc, int8_t adc_index) {
     return norm;
 }
 
-void process_stick_radial(int16_t raw_x, int16_t raw_y, int8_t adcX, int8_t adcY, int16_t *out_x, int16_t *out_y) {
+void process_stick_radial(int16_t raw_x, int16_t raw_y, int8_t adcX, int8_t adcY, bool raw_mode, int16_t *out_x, int16_t *out_y) {
     // 1. Normalize raw ADC to square domain [-1.0, 1.0]
     float u = normalize_axis_raw(raw_x, adcX);
     float v = normalize_axis_raw(raw_y, adcY);
@@ -43,23 +43,32 @@ void process_stick_radial(int16_t raw_x, int16_t raw_y, int8_t adcX, int8_t adcY
     float circle_x = u * sqrtf(1.0f - (v * v * 0.5f));
     float circle_y = v * sqrtf(1.0f - (u * u * 0.5f));
 
-    // 3. Radial Deadzone in Circular Domain
-    float magnitude = sqrtf(circle_x * circle_x + circle_y * circle_y);
-    float deadzone = (float)(DEADZONE_PERCENT) / 100.0f;
+    float norm_u = circle_x;
+    float norm_v = circle_y;
 
-    if (magnitude < deadzone) {
-        *out_x = 0;
-        *out_y = 0;
-        return;
+    if (!raw_mode) {
+        // 3. Radial Deadzone in Circular Domain
+        float magnitude = sqrtf(circle_x * circle_x + circle_y * circle_y);
+        float deadzone = (float)(DEADZONE_PERCENT) / 100.0f;
+
+        if (magnitude < deadzone) {
+            *out_x = 0;
+            *out_y = 0;
+            return;
+        }
+
+        float range = 1.0f - deadzone;
+
+        float scaled_magnitude = (magnitude - deadzone) / range;
+        if (scaled_magnitude > 1.0f) scaled_magnitude = 1.0f;
+
+        // Нелинейная кривая для плавного старта без рывка: (1 - k)*x + k*x^3
+        float curved_magnitude = (1.0f - STICK_CURVE_FACTOR) * scaled_magnitude
+                               + STICK_CURVE_FACTOR * (scaled_magnitude * scaled_magnitude * scaled_magnitude);
+
+        norm_u = (circle_x / magnitude) * curved_magnitude;
+        norm_v = (circle_y / magnitude) * curved_magnitude;
     }
-
-    float range = 1.0f - deadzone;
-
-    float scaled_magnitude = (magnitude - deadzone) / range;
-    if (scaled_magnitude > 1.0f) scaled_magnitude = 1.0f;
-
-    float norm_u = (circle_x / magnitude) * scaled_magnitude;
-    float norm_v = (circle_y / magnitude) * scaled_magnitude;
 
     if (norm_u < -1.0f) norm_u = -1.0f;
     if (norm_u > 1.0f) norm_u = 1.0f;
