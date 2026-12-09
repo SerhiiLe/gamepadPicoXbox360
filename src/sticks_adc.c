@@ -32,8 +32,10 @@ void gamepad_adc_read(GamepadAxes* axes) {
     int16_t raw_ry = adc_read();
 
     int16_t lx = 0, ly = 0, rx = 0, ry = 0;
-    process_stick_radial(raw_lx, raw_ly, ADC_STICK_LX, ADC_STICK_LY, turbo_is_stick_left_raw(), &lx, &ly);
-    process_stick_radial(raw_rx, raw_ry, ADC_STICK_RX, ADC_STICK_RY, turbo_is_stick_right_raw(), &rx, &ry);
+    TurboModeSettings stick = turbo_is_stick_left();
+    process_stick_radial(raw_lx, raw_ly, ADC_STICK_LX, ADC_STICK_LY, stick.raw, stick.anti_deadzone, &lx, &ly);
+    stick = turbo_is_stick_right();
+    process_stick_radial(raw_rx, raw_ry, ADC_STICK_RX, ADC_STICK_RY, stick.raw, stick.anti_deadzone, &rx, &ry);
 
 #if INVERT_DIRECTION_LX
     lx = -lx;

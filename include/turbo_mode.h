@@ -7,8 +7,13 @@
 // Функція обробки автокліків та перехоплення керування єдиним RGB-діодом
 void gamepad_turbo_process(XInputReport* report, bool* override_led, uint32_t* led_out);
 
-bool turbo_is_stick_left_raw(void);
-bool turbo_is_stick_right_raw(void);
+typedef struct {
+    bool raw;
+    float anti_deadzone;
+} TurboModeSettings;
+
+TurboModeSettings turbo_is_stick_left(void);
+TurboModeSettings turbo_is_stick_right(void);
 bool turbo_is_trigger_left_instant(void);
 bool turbo_is_trigger_right_instant(void);
 

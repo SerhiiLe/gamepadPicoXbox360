@@ -17,6 +17,10 @@ static bool turbo_rb = false;
 // Режими стиків (false = стандарт з deadzone + кривою, true = прямий без deadzone і кривої)
 static bool stick_left_raw = false;
 static bool stick_right_raw = false;
+static uint8_t anti_deadzone_left = 0;
+static uint8_t anti_deadzone_right = 0;
+static const float anti_deadzone[] = {0.0f, 0.06f, 0.12f, 0.18f};
+#define ANTI_DEADZONE_COUNT (sizeof(anti_deadzone) / sizeof(anti_deadzone[0]))
 
 // Режими курків (false = плавний, true = миттєвий 0/255)
 static bool trigger_left_instant = false;
@@ -82,7 +86,11 @@ void gamepad_turbo_process(XInputReport* report, bool* override_led, uint32_t* l
                          report->thumb_ly <= TURBO_STICK_THRESHOLD &&
                          report->thumb_ly >= -TURBO_STICK_THRESHOLD &&
                          report->thumb_ry <= TURBO_STICK_THRESHOLD &&
-                         report->thumb_ry >= -TURBO_STICK_THRESHOLD;
+                         report->thumb_ry >= -TURBO_STICK_THRESHOLD &&
+                         report->thumb_lx <= TURBO_STICK_THRESHOLD &&
+                         report->thumb_lx >= -TURBO_STICK_THRESHOLD &&
+                         report->thumb_rx <= TURBO_STICK_THRESHOLD &&
+                         report->thumb_rx >= -TURBO_STICK_THRESHOLD;
 
     if (is_combo) {
         // Якщо затиснута комбінація, блокуємо їх видачу на ПК
@@ -103,14 +111,17 @@ void gamepad_turbo_process(XInputReport* report, bool* override_led, uint32_t* l
             if (report->left_bumper)  { turbo_lb = !turbo_lb; combo_ready = false; combo_dir = turbo_lb; }
             if (report->right_bumper) { turbo_rb = !turbo_rb; combo_ready = false; combo_dir = turbo_rb; }
 
+            bool fl_limit = false;
             // Швидкість турбо (D-Pad Вверх / Вниз)
             if (report->dpad_up) {
                 if (turbo_speed_idx < TURBO_SPEED_COUNT - 1) turbo_speed_idx++;
+                else fl_limit = true;
                 combo_ready = false;
                 combo_dir = true;
             }
             if (report->dpad_down) {
                 if (turbo_speed_idx > 0) turbo_speed_idx--;
+                else fl_limit = true;
                 combo_ready = false;
                 combo_dir = false;
             }
@@ -122,12 +133,41 @@ void gamepad_turbo_process(XInputReport* report, bool* override_led, uint32_t* l
             if (report->thumb_ry > TURBO_STICK_THRESHOLD)       { stick_right_raw = true;  combo_ready = false; combo_dir = true; }
             else if (report->thumb_ry < -TURBO_STICK_THRESHOLD) { stick_right_raw = false; combo_ready = false; combo_dir = false; }
 
+            // Режим стиків (Вправо = збільшити anti deadzone, Вліво = зменшити anti deadzone)
+            if (report->thumb_lx > TURBO_STICK_THRESHOLD) {
+                if (anti_deadzone_left < ANTI_DEADZONE_COUNT - 1) anti_deadzone_left++;
+                else fl_limit = true;
+                combo_ready = false;
+                combo_dir = true;
+            } else
+            if (report->thumb_lx < -TURBO_STICK_THRESHOLD) {
+                if (anti_deadzone_left > 0) anti_deadzone_left--;
+                else fl_limit = true;
+                combo_ready = false;
+                combo_dir = false;
+            }
+
+            if (report->thumb_rx > TURBO_STICK_THRESHOLD) {
+                if (anti_deadzone_right < ANTI_DEADZONE_COUNT - 1) anti_deadzone_right++;
+                else fl_limit = true;
+                combo_ready = false;
+                combo_dir = true;
+            } else
+            if (report->thumb_rx < -TURBO_STICK_THRESHOLD) {
+                if (anti_deadzone_right > 0) anti_deadzone_right--;
+                else fl_limit = true;
+                combo_ready = false;
+                combo_dir = false;
+            }
+
             // Режим курків LT / RT (плавний / миттєвий)
             if (report->left_trigger > TURBO_TRIGGER_THRESHOLD)  { trigger_left_instant = !trigger_left_instant;   combo_ready = false; combo_dir = trigger_left_instant; }
             if (report->right_trigger > TURBO_TRIGGER_THRESHOLD) { trigger_right_instant = !trigger_right_instant; combo_ready = false; combo_dir = trigger_right_instant; }
 
             if (!combo_ready) {
                 // Спалах для підтвердження налаштування
+                if (fl_limit) rgb_led_set_color(120,120,120);
+                else
                 if (combo_dir) rgb_led_set_color(120, 0, 0);
                 else rgb_led_set_color(0, 0, 120);
                 sleep_ms(150);
@@ -184,7 +224,7 @@ void gamepad_turbo_process(XInputReport* report, bool* override_led, uint32_t* l
     // --- ГЕНЕРАЦІЯ КЛІКІВ ТА ПЛАВНОЇ ІНДИКАЦІЇ ---
     uint64_t click_clock = now_us / turbo_half_periods_us[turbo_speed_idx];
     bool turbo_pulse = click_clock & 1;
-    bool led_pulse = (click_clock / 3) & 1; // Частота блимання світлодіода (~5 Гц)
+    bool led_pulse = (click_clock / 2) & 1; // Частота блимання світлодіода (~5 Гц)
 
     *override_led = false;
 
@@ -202,7 +242,7 @@ void gamepad_turbo_process(XInputReport* report, bool* override_led, uint32_t* l
     }
 }
 
-bool turbo_is_stick_left_raw(void)     { return stick_left_raw; }
-bool turbo_is_stick_right_raw(void)    { return stick_right_raw; }
-bool turbo_is_trigger_left_instant(void)  { return trigger_left_instant; }
-bool turbo_is_trigger_right_instant(void) { return trigger_right_instant; }
+TurboModeSettings turbo_is_stick_left(void)  { TurboModeSettings tm = {stick_left_raw, anti_deadzone[anti_deadzone_left]}; return tm; }
+TurboModeSettings turbo_is_stick_right(void) { TurboModeSettings tm = {stick_right_raw, anti_deadzone[anti_deadzone_right]}; return tm; }
+bool turbo_is_trigger_left_instant(void)     { return trigger_left_instant; }
+bool turbo_is_trigger_right_instant(void)    { return trigger_right_instant; }
