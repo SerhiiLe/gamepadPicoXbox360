@@ -14,11 +14,24 @@ static bool turbo_y = false;
 static bool turbo_lb = false;
 static bool turbo_rb = false;
 
+static uint16_t held_a = 0;
+static uint16_t held_b = 0;
+static uint16_t held_x = 0;
+static uint16_t held_y = 0;
+static uint16_t held_lb = 0;
+static uint16_t held_rb = 0;
+// сколько циклов надо пропускать перед началом авто нажатий, как на клавиатуре, сначала одиночные нажатия, потом автомат
+static const uint16_t turbo_held_delay[] = {0, 200, 400, 800};
+#define TURBO_DELAY_COUNT (sizeof(turbo_held_delay) / sizeof(turbo_held_delay[0]))
+#define TURBO_DELAY_IDX_DEF (TURBO_DELAY_COUNT > 2 ? TURBO_DELAY_COUNT - 2: 0)
+static uint8_t turbo_held_idx = TURBO_DELAY_IDX_DEF;
+
 // Режими стиків (false = стандарт з deadzone + кривою, true = прямий без deadzone і кривої)
 static bool stick_left_raw = false;
 static bool stick_right_raw = false;
 static uint8_t anti_deadzone_left = 0;
 static uint8_t anti_deadzone_right = 0;
+// размер ступеньки для компенсации мертвой зоны в играх, где она жестко вшита
 static const float anti_deadzone[] = {0.0f, 0.06f, 0.12f, 0.18f};
 #define ANTI_DEADZONE_COUNT (sizeof(anti_deadzone) / sizeof(anti_deadzone[0]))
 
@@ -26,7 +39,7 @@ static const float anti_deadzone[] = {0.0f, 0.06f, 0.12f, 0.18f};
 static bool trigger_left_instant = false;
 static bool trigger_right_instant = false;
 
-// Швидкості автокліку (півперіоди в мкс: ~5 Гц, ~10 Гц, ~15 Гц)
+// Швидкості авто натискань (півперіоди в мкс: ~5 Гц, ~10 Гц, ~15 Гц)
 static const uint32_t turbo_half_periods_us[] = { 100000, 50000, 33000 };
 #define TURBO_SPEED_COUNT (sizeof(turbo_half_periods_us) / sizeof(turbo_half_periods_us[0]))
 static uint8_t turbo_speed_idx = 1; // За замовчуванням ~15 Гц
@@ -41,6 +54,21 @@ static uint64_t back_press_start_us = 0;
 static uint64_t start_press_start_us = 0;
 static uint64_t combo_release_guard_us = 0;
 static uint64_t combo_hold_guard_us = 0;
+
+void reset_all_turbo(void) {
+    turbo_a = false;
+    turbo_b = false;
+    turbo_x = false;
+    turbo_y = false;
+    turbo_lb = false;
+    turbo_rb = false;
+    stick_left_raw = false;
+    stick_right_raw = false;
+    anti_deadzone_left = 0;
+    anti_deadzone_right = 0;
+    turbo_held_idx = TURBO_DELAY_IDX_DEF;
+    turbo_speed_idx = 1;
+}
 
 void gamepad_turbo_process(XInputReport* report, bool* override_led, uint32_t* led_out) {
     uint64_t now_us = time_us_64();
@@ -81,6 +109,7 @@ void gamepad_turbo_process(XInputReport* report, bool* override_led, uint32_t* l
     bool controls_idle = !report->button_a && !report->button_b && !report->button_x &&
                          !report->button_y && !report->left_bumper && !report->right_bumper &&
                          !report->dpad_up && !report->dpad_down &&
+                         !report->dpad_left && !report->dpad_right &&
                          report->left_trigger <= TURBO_TRIGGER_THRESHOLD &&
                          report->right_trigger <= TURBO_TRIGGER_THRESHOLD &&
                          report->thumb_ly <= TURBO_STICK_THRESHOLD &&
@@ -90,7 +119,8 @@ void gamepad_turbo_process(XInputReport* report, bool* override_led, uint32_t* l
                          report->thumb_lx <= TURBO_STICK_THRESHOLD &&
                          report->thumb_lx >= -TURBO_STICK_THRESHOLD &&
                          report->thumb_rx <= TURBO_STICK_THRESHOLD &&
-                         report->thumb_rx >= -TURBO_STICK_THRESHOLD;
+                         report->thumb_rx >= -TURBO_STICK_THRESHOLD &&
+                         !report->guide;
 
     if (is_combo) {
         // Якщо затиснута комбінація, блокуємо їх видачу на ПК
@@ -121,6 +151,20 @@ void gamepad_turbo_process(XInputReport* report, bool* override_led, uint32_t* l
             }
             if (report->dpad_down) {
                 if (turbo_speed_idx > 0) turbo_speed_idx--;
+                else fl_limit = true;
+                combo_ready = false;
+                combo_dir = false;
+            }
+
+            // задержка между нажатием кнопки и началом генерации нажатий
+            if (report->dpad_right) {
+                if (turbo_held_idx < TURBO_DELAY_COUNT - 1) turbo_held_idx++;
+                else fl_limit = true;
+                combo_ready = false;
+                combo_dir = true;
+            }
+            if (report->dpad_left) {
+                if (turbo_held_idx > 0) turbo_held_idx--;
                 else fl_limit = true;
                 combo_ready = false;
                 combo_dir = false;
@@ -163,6 +207,9 @@ void gamepad_turbo_process(XInputReport* report, bool* override_led, uint32_t* l
             // Режим курків LT / RT (плавний / миттєвий)
             if (report->left_trigger > TURBO_TRIGGER_THRESHOLD)  { trigger_left_instant = !trigger_left_instant;   combo_ready = false; combo_dir = trigger_left_instant; }
             if (report->right_trigger > TURBO_TRIGGER_THRESHOLD) { trigger_right_instant = !trigger_right_instant; combo_ready = false; combo_dir = trigger_right_instant; }
+
+            // Полный сброс всех настроек turbo
+            if (report->guide) { reset_all_turbo(); combo_ready = false; fl_limit = true; }
 
             if (!combo_ready) {
                 // Спалах для підтвердження налаштування
@@ -216,6 +263,7 @@ void gamepad_turbo_process(XInputReport* report, bool* override_led, uint32_t* l
         report->thumb_ly = 0;
         report->thumb_rx = 0;
         report->thumb_ry = 0;
+        report->guide = 0;
         *led_out = rgb_led_color_pack(5, 5, 5);
         *override_led = true;
         return;
@@ -224,17 +272,26 @@ void gamepad_turbo_process(XInputReport* report, bool* override_led, uint32_t* l
     // --- ГЕНЕРАЦІЯ КЛІКІВ ТА ПЛАВНОЇ ІНДИКАЦІЇ ---
     uint64_t click_clock = now_us / turbo_half_periods_us[turbo_speed_idx];
     bool turbo_pulse = click_clock & 1;
-    bool led_pulse = (click_clock / 2) & 1; // Частота блимання світлодіода (~5 Гц)
+    bool led_pulse = (click_clock / 2) & 1; // Частота блимання світлодіода в ритмі натискань
 
     *override_led = false;
 
+    // счётчик тактов с момента нажатия
+    if (report->button_a && turbo_a) held_a++; else held_a = 0;
+    if (report->button_b && turbo_b) held_b++; else held_b = 0;
+    if (report->button_x && turbo_x) held_x++; else held_x = 0;
+    if (report->button_y && turbo_y) held_y++; else held_y = 0;
+    if (report->left_bumper && turbo_lb) held_lb++; else held_lb = 0;
+    if (report->right_bumper && turbo_rb) held_rb++; else held_rb = 0;
+
     // Перевіряємо утримання активованих Турбо-кнопок і застосовуємо автоклік
-    if (report->button_a && turbo_a) { report->button_a = turbo_pulse; *override_led = true; }
-    if (report->button_b && turbo_b) { report->button_b = turbo_pulse; *override_led = true; }
-    if (report->button_x && turbo_x) { report->button_x = turbo_pulse; *override_led = true; }
-    if (report->button_y && turbo_y) { report->button_y = turbo_pulse; *override_led = true; }
-    if (report->left_bumper  && turbo_lb) { report->left_bumper  =  turbo_pulse; *override_led = true; }
-    if (report->right_bumper && turbo_rb) { report->right_bumper = !turbo_pulse; *override_led = true; } // Протифаза до LB для почергового L1/R1
+    uint16_t delay_now = turbo_held_delay[turbo_held_idx];
+    if (held_a > delay_now) { report->button_a = turbo_pulse; *override_led = true; }
+    if (held_b > delay_now) { report->button_b = turbo_pulse; *override_led = true; }
+    if (held_x > delay_now) { report->button_x = turbo_pulse; *override_led = true; }
+    if (held_y > delay_now) { report->button_y = turbo_pulse; *override_led = true; }
+    if (held_lb > delay_now) { report->left_bumper  =  turbo_pulse; *override_led = true; }
+    if (held_rb > delay_now) { report->right_bumper = !turbo_pulse; *override_led = true; } // Протифаза до LB для почергового L1/R1
 
     // Якщо в цей момент користувач утримує будь-яку активну Турбо-кнопку
     if (*override_led) {

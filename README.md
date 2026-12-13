@@ -39,9 +39,11 @@ The gamepad should work immediately upon connection. However, there are two addi
   - Press the button you wish to set to "Turbo." The LED will flash red, indicating that the button has been registered. You can apply this to 6 buttons: A, B, X, Y, LB, and RB. To disable it for a button, repeat the procedure; the LED will flash blue. 
   - If "Turbo" is enabled for both LB and RB, they will trigger in an alternating sequence—useful for simulating actions like walking, dual-wielding, or other repetitive tasks. 
   - There are three speed settings, which can be adjusted by pressing up or down on the D-pad. Increasing the speed triggers a red flash, while decreasing it triggers a blue flash. A white flash indicates that you have reached the limit. 
-  - By default, the analog sticks feature a non-linear response—moving slowly near the center and accelerating toward the outer edges—along with a small "dead zone" around the neutral position. In "Turbo" mode, pushing the stick upward disables this processing, making the stick highly sensitive. Pushing it downward re-enables the default behavior. 
-  - You can also apply a "step" (offset) to the analog sticks. If a game has a large, non-adjustable dead zone, pushing the stick to the right increases an artificial "step" to compensate for it. The available increments are 0%, 6%, 12%, and 18%. Pushing the stick to the left decreases or removes this offset. 
-  - You can disable the analog trigger simulation; if turned off, the triggers will function like standard buttons, registering a 100% input immediately upon being pressed.
+  - By default, the key-press generation mode functions like a standard keyboard: it begins with a pause, followed by a sequence of automatic presses. This allows for single key presses while also eliminating the need to repeatedly hammer a button when multiple presses are required. The duration of the initial pause—before the automatic generation begins—can be adjusted using the right and left arrows on the D-pad. 
+  - By default, the analog sticks have a small dead zone and a non-linear response curve—moving slowly with slight inputs and accelerating toward the outer edges—as well as a small "blind zone" near the center. In "Turbo" mode, pushing the stick upward disables this processing, making the stick highly sensitive; pushing it downward re-enables the processing. 
+  - You can also enable a "step" (offset) for the sticks. If a game has a large, non-removable dead zone, pushing the stick to the right increases an artificial offset, which compensates for the game's internal dead zone. The available steps are 0%, 6%, 12%, and 18%. Pushing the stick to the left decreases or disables this offset. This feature only functions if the internal dead zone setting is enabled. 
+  - You can disable the analog trigger simulation; if turned off, the triggers will function like standard buttons, registering a 100% input immediately upon being pressed. 
+  - You can reset all settings completely by pressing the central button (Guide).
 
 The "Turbo" mode settings are reset whenever the controller is turned off. While the turbo setup mode is active, the controller blocks any button presses or stick movements, so the game won’t detect anything, and you won’t mess anything up.
 
@@ -149,12 +151,14 @@ You can change pin assignments and other parameters in the `include/config.h` fi
 - **Калибровка**. Если при подключении нажата клавиша "Center", то геймпад перейдёт в режим калибровка, о чем поморгает светодиод. Сначала две секунды определяются центры стиков. В это время их трогать нельзя. Затем цвет изменится и надо максимально отклонять оба стика, чтобы определить реальный диапазон. После этого светодиод ещё раз поморгает и сохранит настройку. Процедуру надо проводить только один раз или если со стиками начали происходить странности.
 
 - **Режим "Turbo"**. Во время работы надо одновременно нажать "Back" и "Menu". Встроенный светодиод станет тускло-белым. После этого, не отпуская хотя бы одну из этих клавиши надо выбрать режим:
-  - Нажать ту клавишу, которую надо ускорить. Светодиод моргнёт красным, значит клавиша запомнена. Так можно ускорить 6 клавиш - A, B, X, Y, LB, RB. Для отмены надо повторить процедуру, при этом светодиод моргнёт синим.
-  - Если активирован режим для LB и RB, то нажиматься они будут по очереди, имитируя ходьбу, стрельбу с двух рук или другие активности.
-  - Есть три режима скорости, нажимая вверх или вниз на стрелках D-pad. Увеличение скорости - красная вспышка, уменьшение - синяя. Белая вспышка, значит дошли до предела.
-  - По умолчанию стики имеют не линейную характеристику разгоняясь к краю и медленно двигаясь при малых отклонениях, а так-же небольшую слепую зону в районе нуля. В режиме "Turbo" движением стика вверх можно отключить обработку, делая стик очень чувствительным. Движением вниз включить обратно. 
-  - Для стиков можно включить "ступеньку", если в игре своя большая и не отключаемая мертвая зона, то отклоняя стик вправо увеличивается искусственная ступенька, компенсируя мертвую зону в игре. Шаги: 0%, 6%, 12%, 18%. Уменьшение или отключение движением стика влево.
-  - Можно отключить имитацию плавных курков, они начнут срабатывать как кнопки сразу 100%.
+  - Нажать ту клавишу, которая должна генерировать нажатия. Светодиод моргнёт красным, значит клавиша запомнена. Так можно ускорить 6 клавиш - A, B, X, Y, LB, RB. Для отмены надо повторить процедуру, при этом светодиод моргнёт синим. 
+  - Если активирован режим для LB и RB, то нажиматься они будут по очереди, имитируя ходьбу, стрельбу с двух рук или другие активности. 
+  - Есть три режима скорости, нажимая вверх или вниз на стрелках D-pad. Увеличение скорости - красная вспышка, уменьшение - синяя. Белая вспышка, значит дошли до предела. 
+  - По умолчанию режим генерации нажатий работает как на клавиатуре, сначала пауза, затем автоматические нажатия. Таким образом можно делать одиночные нажатия и не долбить клавишу когда надо много нажатий. Паузу между нажатием и началом генерации можно увеличить или уменьшить стрелками D-pad вправо/влево. 
+  - По умолчанию стики имеют небольшую мертвую зону и не линейную характеристику разгоняясь к краю и медленно двигаясь при малых отклонениях, а так-же небольшую слепую зону в районе нуля. В режиме "Turbo" движением стика вверх можно отключить обработку, делая стик очень чувствительным. Движением вниз включить обратно. 
+  - Для стиков можно включить "ступеньку", если в игре своя большая и не отключаемая мертвая зона, то отклоняя стик вправо увеличивается искусственная ступенька, компенсируя мертвую зону в игре. Шаги: 0%, 6%, 12%, 18%. Уменьшение или отключение движением стика влево. Работает только если не отключена своя мёртвая зона. 
+  - Можно отключить имитацию плавных курков, они начнут срабатывать как кнопки сразу 100%. 
+  - Полностью сбросить все настройки можно нажатием на центральную клавишу (Guide).
 
 При выключении геймпада режим "Turbo" сбрасывается. Во время работы режима настройки турбо контроллер блокирует любые нажатия или движения стиков, по этому игра ни о чём не догадается и Вы ничего не испортите.
 
